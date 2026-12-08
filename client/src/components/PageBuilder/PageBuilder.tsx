@@ -608,8 +608,11 @@ export default function PageBuilder({
 
       if (key === 'enter' && !isMod && !e.shiftKey) {
         if (selectedId && !currentEditingId) {
-          e.preventDefault();
-          setEditingBlockId(selectedId);
+          const selected = findBlock(currentStateRef.current, selectedId);
+          if (selected && blockRegistry[selected.name]?.canEditOnCanvas) {
+            e.preventDefault();
+            setEditingBlockId(selectedId);
+          }
           return;
         }
       }
@@ -967,8 +970,10 @@ export default function PageBuilder({
             }
           },
           onStartEditing: (id) => {
-            if (docsMode && isDocsFrameBlockName(findBlock(currentStateRef.current, id)?.name ?? '')) return;
-            if (blogMode && !POST_FRAME_EDITABLE.has(findBlock(currentStateRef.current, id)?.name ?? '') && POST_FRAME_BLOCK_NAMES.has(findBlock(currentStateRef.current, id)?.name ?? '')) return;
+            const targetBlock = findBlock(currentStateRef.current, id);
+            if (!targetBlock || !blockRegistry[targetBlock.name]?.canEditOnCanvas) return;
+            if (docsMode && isDocsFrameBlockName(targetBlock.name)) return;
+            if (blogMode && !POST_FRAME_EDITABLE.has(targetBlock.name) && POST_FRAME_BLOCK_NAMES.has(targetBlock.name)) return;
             setSelectedBlockId(id);
             setEditingBlockId(id);
           },

@@ -188,6 +188,7 @@ const PullquoteBlock = createBlockDefinition<PullquoteContent>({
   defaultContent: DEFAULT_CONTENT,
   settings: PullquoteSettings,
   hasSettings: true,
+  canEditOnCanvas: true,
   render: ({ content, styles, isEditing, setContent }) => (
     <PullquoteRenderer
       content={content}

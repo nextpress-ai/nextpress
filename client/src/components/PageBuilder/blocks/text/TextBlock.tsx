@@ -196,6 +196,7 @@ const TextBlock = createBlockDefinition<TextBlockContent>({
   defaultContent: DEFAULT_CONTENT,
   settings: TextSettings,
   hasSettings: true,
+  canEditOnCanvas: true,
   render: ({ value, content, styles, isEditing, setContent }) => (
     <TextRenderer
       blockId={value.id}

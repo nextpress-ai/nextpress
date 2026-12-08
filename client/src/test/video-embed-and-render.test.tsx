@@ -7,7 +7,7 @@ import {
   parseStartSeconds,
   buildYouTubeEmbedUrl,
 } from "@shared/video-embed";
-import { VideoBlock } from "../../../renderer/react/media";
+import { AudioBlock, VideoBlock } from "../../../renderer/react/media";
 import type { BlockConfig } from "@shared/schema-types";
 
 describe("shared/video-embed", () => {
@@ -116,5 +116,49 @@ describe("renderer/react/media VideoBlock", () => {
     const iframe = container.querySelector("iframe");
     expect(iframe).not.toBeNull();
     expect(iframe?.getAttribute("src")).toContain("mute=1");
+  });
+});
+
+describe("renderer/react/media AudioBlock", () => {
+  it("forwards preload setting to the published audio element", () => {
+    const block: BlockConfig = {
+      id: "audio-1",
+      name: "core/audio",
+      type: "block",
+      parentId: null,
+      content: {
+        kind: "media",
+        mediaType: "audio",
+        url: "https://example.com/episode.mp3",
+        preload: "metadata",
+        caption: "Episode 1",
+      },
+    };
+
+    const { container } = render(<AudioBlock {...block} />);
+    const audio = container.querySelector("audio");
+    expect(audio).not.toBeNull();
+    expect(audio?.getAttribute("preload")).toBe("metadata");
+    expect(container.textContent).toContain("Episode 1");
+  });
+
+  it("defaults preload to none when omitted or invalid", () => {
+    const block: BlockConfig = {
+      id: "audio-2",
+      name: "core/audio",
+      type: "block",
+      parentId: null,
+      content: {
+        kind: "media",
+        mediaType: "audio",
+        url: "https://example.com/track.mp3",
+        preload: "bogus",
+      },
+    };
+
+    const { container } = render(<AudioBlock {...block} />);
+    const audio = container.querySelector("audio");
+    expect(audio).not.toBeNull();
+    expect(audio?.getAttribute("preload")).toBe("none");
   });
 });

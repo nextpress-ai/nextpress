@@ -107,6 +107,7 @@ const AccordionItemBlock = createBlockDefinition<AccordionItemContent>({
 	parseContent: (raw) => readAccordionItemContent(raw),
 	settings: AccordionItemSettings,
 	hasSettings: true,
+	canEditOnCanvas: true,
 	render: ({ value, content, setContent, isPreview, isEditing, onNestedBlockChange }) => (
 		<AccordionItemCanvas
 			hostBlock={value}

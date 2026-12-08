@@ -221,6 +221,7 @@ export const HeadingBlock = createBlockDefinition<HeadingContent>({
   defaultContent: DEFAULT_CONTENT,
   settings: LegacyHeadingSettings,
   hasSettings: true,
+  canEditOnCanvas: true,
   render: ({ value, content, styles, isEditing, setContent }) => (
     <HeadingRenderer
       blockId={value.id}

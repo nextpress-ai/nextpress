@@ -248,6 +248,7 @@ const ImageBlock = createBlockDefinition<ImageContent>({
   defaultContent: IMAGE_DEFAULT_CONTENT,
   settings: ImageSettings,
   hasSettings: true,
+  canEditOnCanvas: true,
   render: ({ content, styles, setStyles, setContent, isPreview, isSelected, isEditing }) => (
     <ImageBlockView
       content={content}

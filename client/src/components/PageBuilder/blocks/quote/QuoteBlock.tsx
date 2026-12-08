@@ -256,6 +256,7 @@ const QuoteBlock = createBlockDefinition<QuoteContent>({
   defaultContent: DEFAULT_CONTENT,
   settings: QuoteSettings,
   hasSettings: true,
+  canEditOnCanvas: true,
   render: ({ value, content, styles, isEditing, setContent }) => (
     <QuoteRenderer
       blockId={value.id}

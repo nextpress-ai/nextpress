@@ -407,6 +407,7 @@ const ListBlock = createBlockDefinition<ListContent>({
   defaultContent: DEFAULT_CONTENT,
   settings: ListSettings,
   hasSettings: true,
+  canEditOnCanvas: true,
   render: ({ value, content, styles, isEditing, setContent }) => (
     <ListRenderer
       blockId={value.id}

@@ -144,6 +144,7 @@ export type BlockContent =
 			loop?: boolean;
 			muted?: boolean;
 			controls?: boolean;
+			preload?: string;
 			minHeight?: string;
 			width?: string;
 			height?: string;

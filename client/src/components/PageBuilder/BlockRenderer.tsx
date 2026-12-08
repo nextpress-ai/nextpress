@@ -404,24 +404,26 @@ function BlockEditorToolbarPanel({
           </Tooltip>
         ) : (
           <>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  title="Edit block (Enter or double-click)"
-                  aria-label="Edit block"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onStartEditing?.();
-                  }}
-                  className="h-6 w-6 p-0 text-npb-text-secondary hover:text-npb-text-primary">
-                  <Pencil className="w-3 h-3" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="bottom">Edit block (Enter or double-click)</TooltipContent>
-            </Tooltip>
+            {onStartEditing ? (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    title="Edit block (Enter or double-click)"
+                    aria-label="Edit block"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onStartEditing();
+                    }}
+                    className="h-6 w-6 p-0 text-npb-text-secondary hover:text-npb-text-primary">
+                    <Pencil className="w-3 h-3" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side="bottom">Edit block (Enter or double-click)</TooltipContent>
+              </Tooltip>
+            ) : null}
             {dragHandleProps && (
               <Button
                 {...dragHandleProps}
@@ -522,8 +524,10 @@ export default function BlockRenderer({
   const docsFrame = useDocsFrame();
   // The docs frame is drawn as visitors see it: no toolbar, pick, ring or drag on its blocks.
   const isFrameBlock = Boolean(docsFrame?.isFrameBlock(block.name));
+  const def = blockRegistry[block.name];
+  const canEditOnCanvas = Boolean(def?.canEditOnCanvas);
   const effectiveSelected = !isFrameBlock && (isSelected || actions?.selectedBlockId === block.id);
-  const isEditing = !isPreview && !isFrameBlock && actions?.editingBlockId === block.id;
+  const isEditing = !isPreview && !isFrameBlock && canEditOnCanvas && actions?.editingBlockId === block.id;
   const [editorChromeMode, setEditorChromeMode] = useState<CanvasChromeMode>(() =>
     inPageColumn && block.name === "core/paragraph" ? "span" : defaultCanvasChromeMode(block.name),
   );
@@ -650,7 +654,6 @@ export default function BlockRenderer({
     );
   };
 
-  const def = blockRegistry[block.name];
   const isContainer = !!def?.isContainer;
   const contentEl = renderContent();
   const childrenHandledInRenderer =
@@ -741,7 +744,7 @@ export default function BlockRenderer({
     actions?.onSelect(block.id);
   };
   const editThisBlock = (event: React.MouseEvent) => {
-    if (isPreview || isFrameBlock) return;
+    if (isPreview || isFrameBlock || !canEditOnCanvas) return;
     event.stopPropagation();
     actions?.onStartEditing?.(block.id);
   };
@@ -753,8 +756,8 @@ export default function BlockRenderer({
     labelTooltip: blockToolbarLabelTooltip,
     dragHandleProps: isFixedBlock ? undefined : dragHandleProps,
     isEditing,
-    onStartEditing: () => actions?.onStartEditing?.(block.id),
-    onStopEditing: () => actions?.onStopEditing?.(),
+    onStartEditing: canEditOnCanvas ? () => actions?.onStartEditing?.(block.id) : undefined,
+    onStopEditing: canEditOnCanvas ? () => actions?.onStopEditing?.() : undefined,
     onDuplicate: isFixedBlock ? undefined : onDuplicate,
     onDelete: isFixedBlock ? undefined : onDelete,
     open: toolbarOpen,

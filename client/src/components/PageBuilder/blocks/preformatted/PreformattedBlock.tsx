@@ -147,6 +147,7 @@ const PreformattedBlock = createBlockDefinition<PreformattedContent>({
   defaultContent: DEFAULT_CONTENT,
   settings: PreformattedSettings,
   hasSettings: true,
+  canEditOnCanvas: true,
   render: ({ content, styles, isEditing, setContent }) => (
     <PreformattedRenderer
       content={content}

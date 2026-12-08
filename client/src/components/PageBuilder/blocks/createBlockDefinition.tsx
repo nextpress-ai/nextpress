@@ -36,6 +36,8 @@ export type CreateBlockDefinitionConfig<TContent> = {
   handlesOwnChildren?: boolean;
   defaultChildren?: BlockDefinition["defaultChildren"];
   hasSettings?: boolean;
+  /** True when the block renders an inline editor on the canvas in Edit mode. */
+  canEditOnCanvas?: boolean;
   settings?: BlockDefinition["settings"];
   /** Pure renderer — receives derived state + props, returns the block's JSX. */
   render: (args: BlockRenderArgs<TContent>) => React.ReactNode;

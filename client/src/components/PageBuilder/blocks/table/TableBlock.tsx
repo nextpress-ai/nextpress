@@ -437,6 +437,7 @@ const TableBlock = createBlockDefinition<TableContent | TableData>({
   defaultContent: { kind: "structured", data: TABLE_DEFAULT_DATA },
   settings: TableSettings,
   hasSettings: true,
+  canEditOnCanvas: true,
   render: ({ content, styles, isEditing, setContent }) => (
     <TableRenderer
       content={content}

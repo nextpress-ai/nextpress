@@ -423,6 +423,7 @@ const ButtonBlock = createBlockDefinition<ButtonContent>({
   defaultContent: DEFAULT_CONTENT,
   settings: ButtonSettings,
   hasSettings: true,
+  canEditOnCanvas: true,
   render: ({ content, styles, isPreview, isEditing, setContent, value }) => (
     <ButtonRenderer
       content={content}

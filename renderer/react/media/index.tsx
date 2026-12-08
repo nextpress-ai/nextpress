@@ -253,6 +253,12 @@ export function AudioBlock(block: BlockConfig) {
 	const autoplay = content.autoplay as boolean | undefined;
 	const loop = content.loop as boolean | undefined;
 	const controls = content.controls as boolean | undefined;
+	const preload =
+		content.preload === "auto" ||
+		content.preload === "metadata" ||
+		content.preload === "none"
+			? content.preload
+			: "none";
 
 	if (!url) {
 		return null;
@@ -270,6 +276,7 @@ export function AudioBlock(block: BlockConfig) {
 			autoPlay={autoplay}
 			muted={Boolean(autoplay)}
 			loop={loop}
+			preload={preload}
 			style={{
 				...style,
 				maxWidth:

@@ -31,6 +31,8 @@ export interface BlockDefinition {
   isContainer?: boolean; // identifies blocks that can contain children
   handlesOwnChildren?: boolean; // renderer manages its own children
   hasSettings?: boolean; // indicates if the block has settings UI
+  /** True when the block offers an inline editor on the canvas when Edit mode is entered. */
+  canEditOnCanvas?: boolean;
   /** Blocks a new container starts with (e.g. an accordion's first items). Ids come from `newId`. */
   defaultChildren?: (params: { parentId: string; newId: () => string }) => BlockConfig[];
 

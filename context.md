@@ -1,7 +1,7 @@
 # Nextpress — Project Context
 
 > Curated project-wide knowledge for agents. Read this first before exploring.
-> Owner: Solutions Architect. Last updated: 2026-10-23.
+> Owner: Solutions Architect. Last updated: 2026-12-09.
 
 ## What this is
 
@@ -42,6 +42,12 @@ UUID PKs everywhere except sessions.sid.
 - Boundaries: never start servers, no DB commands, no git, no `.env` — ask owner. Backups to `/backup` before >10-line changes; deletes go to `/trash`.
 
 ## Decision records
+
+### 2026-12-09 — Canvas edit gating (`canEditOnCanvas`) & published Audio preload
+- **Edit mode gated per block:** added `canEditOnCanvas?: boolean` on `BlockDefinition` / `CreateBlockDefinitionConfig` and marked the 12 blocks that render an inline editor on the canvas (Paragraph, Heading, List, Quote, Pullquote, Preformatted, Code, Table, Button, Image, Step, Accordion Item). Non-inline blocks (Video, Audio, Divider, Spacer, containers) no longer show the Edit pencil on the hover bar and ignore double-click / `Enter` so they never show a dead edit ring.
+- **Audio preload parity:** published `AudioBlock` (`renderer/react/media/index.tsx`) now forwards `preload` (`auto` | `metadata` | `none`, defaulting to `none` to match the editor), and `preload?: string` was added to the shared `BlockContent` media union (`shared/schema-types.ts`).
+- **Guardrail test & deferred cleanup:** `client/src/test/in-canvas-editing.test.tsx` checks `blockRegistry` and scans block files using `ts.createScanner` (with `reScanTemplateToken` for `${...}` template strings) so `isEditing` usage and `canEditOnCanvas: true` stay in sync. **Deferred:** if a block file ever adds a raw apostrophe in JSX text that trips the raw lexer, replace `ts.createScanner` in `inspectBlockEditSignals` with a `ts.createSourceFile` AST walk to eliminate manual rescanning.
+- **Checked:** app (`tsc --noEmit`) and server (`pnpm run check`) type checks at 0 errors; targeted suites pass (71/71 + 9/9 guardrail tests).
 
 ### 2026-11-05 — One page type, Phase 1: markdown writing removed from docs and posts
 Plan: `intent-unified-pages-2026-11-05.md` (owner said "go" on the recommendations). Built by Opus-lead with three Sonnet agents for the removals; one Haiku agent wrote the public docs.
@@ -732,3 +738,37 @@ Owner answers on the gap audit: hide the plugins toggle, add the public search A
 - **`nextpress restore <file> [--yes]`:** order is backup → stop app → `DROP SCHEMA public CASCADE; CREATE SCHEMA public;` → `psql -v ON_ERROR_STOP=1 < file` → migrations → `up -d` → health. Refuses `.tar.gz` (points at `import`) and non-`.sql`. **Trap repeated from reset-password:** `[ -r /dev/tty ]` passes with no terminal; the real check is `{ true </dev/tty >/dev/tty; } 2>/dev/null`. Test `server/test/nextpress-restore.test.ts` sources the real CLI with only `compose` stubbed.
 - **Still open (owner's call to make it real, not a patch):** `templateId` is written by both template entry points *as a copy of the blocks* (`CreatePageModal` "Start from", `DesignMenu` "Apply template" PUT `{ templateId, blocks }`), and no render path reads it. Making the id a live reference (like `post/body` in a blog look) changes published output for every page that used a template and needs the old copied blocks stripped. Same change should make `condition-evaluator`/`displayConditions` real. `server/templates/` is still unreachable and `ConditionBuilder` is still in block settings.
 - **Test-env gotcha:** client tests only pass with `NODE_ENV=test` (`React.act is not a function` otherwise). Server: `pnpm vitest run --project server <file>`; an unrelated test failing the same way means the env, not your change. Backups for this pass: `backup/tech-gaps-2026-11-20/`.
+
+## nextpress-cloud foundation (2026-11-28)
+
+New standalone pnpm workspace at `packages/nextpress-cloud/` (excluded from the parent workspace via `!packages/nextpress-cloud` in root `pnpm-workspace.yaml`; it will become its own private repo). Backend = Nile.js on Bun native (`runtime: "bun", native: true`, `Bun.serve` in `src/index.ts`), frontend = Crax + React Query + Zod + shadcn (base-vega preset) + react-icons + `@nilejs/client`.
+
+- **DB is libsql, not the Nile PGlite starter.** `src/db/client.ts` uses `createClient({ url: "file:..." })` from `@libsql/client/node` + `drizzle-orm/libsql/node`; schema moved to `sqliteTable`/`text` columns (dates are ISO strings, not Date). `utils.createModel` still works — actions unchanged. File lives at `backend/data/libsql/nextpress-cloud.db` (gitignored). **Schema is owner-applied**: `pnpm --filter @nextpress-cloud/backend db:push` (drizzle-kit, sqlite dialect in `drizzle.config.ts`). No boot-time schema push — that would violate the owner-only DB rule.
+- **Health action pattern for DI'd resources:** `context.resources?.libsql` is typed `unknown`; narrow with a small `isDatabaseClient` guard, `safeTry` the ping, `utils.handleError` + `await utils.describeError(result.raw)` on failure. Handler context param is optional in Nile's `ActionHandler` type — annotate `context?: NileContext`.
+- **Frontend Nile client:** `src/lib/nile.ts` holds `createNileClient<ServicePayloads>` (hand-written payload map — `nile.invoke` response values are untyped `Record<string, unknown>` regardless), zod-parses responses into typed `ClientResult<T>`. `ClientOk` requires both `value` and the deprecated `data` alias — construct the object literally, don't spread.
+- **Test env notes:** backend `bun test` works via `server.invoke` with an injected temp-file libsql client (no listener, no real DB). Frontend `pnpm test` is `vitest run src` — bare `vitest run` also picks up `.crax/store/index.test.ts` which needs a DOM env we don't have; `.crax` is eslint-ignored for the same reason (framework source fails react-hooks/immutability rules).
+- **shadcn quirk:** `--pointer` is boolean; the `any` in the owner's init command was parsed as a component name (`base-vega/any.json` 404). Init succeeded without it. CLI pinned to `shadcn@4.22.0`+ because `latest` hit the same registry miss.
+- **Not yet done:** real dashboard UI, `db:push` run, dev-server smoke test (owner runs servers), auth, `@nilejs/client` generated types (`bun run gen schema` exists if wanted later).
+
+## nextpress-cloud auth (2026-11-28)
+
+better-auth@1.7.28 added to backend + frontend, ported from anthill-new (trimmed: no orgs/invites/usernames/mailers). Lives at `/api/auth/*` on the native REST app via `nativeRest.route("ALL", "/api/auth/*", c => auth.handler(c.request))`. Core tables in `src/db/auth-schema.ts` (user/session/account/verification, integer timestamps); `drizzle.config.ts` schema is now an array of both db files. Protected Nile actions: `isProtected: true` + global `onBeforeActionHandler` (`src/hooks/create-before-action.ts`) resolves `auth.api.getSession` from `nativeRest.request.headers` (Hono `rest.req.raw.headers` shape also handled) into `setSession("rest", { userId })`.
+
+- Env via `src/config.ts` only; `.env.example` files in both packages (owner fills `.env`). BETTER_AUTH_SECRET/URL read by better-auth itself. OAuth creds optional-empty → social buttons inert until filled.
+- CORS: `rest.cors.defaults = { origin: allowedOrigins, credentials: true }` — required for cross-origin session cookies (5173→8000). Preflight verified.
+- Frontend: `src/lib/auth-client.ts` (better-auth/react, credentials include) + `env-config.ts`; nile client also sends `credentials: "include"` now. No sign-in/up UI yet.
+- No mailer → no verification/reset emails; `requireEmailVerification: false`.
+- Native route grammar: terminal `*` wildcard and `ALL` method supported (`createNativeRouter` in Nile dist).
+
+## nextpress-cloud auth UI + Resend mail (2026-11-28)
+
+Ported anthill-new auth flows: Resend email (welcome/verify/reset) on backend, full auth screens + protected dashboard shell on frontend.
+
+- **Mail:** `backend/src/mail/send-email.ts` — lazy Resend client, `sendEmail({to,subject,react})` renders React Email → HTML, **never throws** (logs + skips when `RESEND_API_KEY`/`RESEND_FROM_EMAIL` empty). Templates in `src/mail/templates/` share `styles.ts` (brand header = text wordmark, no logo asset). Wired in `src/auth.tsx` (renamed from .ts — needs `"jsx": "react-jsx"` + `.tsx` in tsconfig include): `sendResetPassword`, `emailVerification.sendOnSignUp` + `sendVerificationEmail` + `autoSignInAfterVerification`, `databaseHooks.user.create.after` → welcome. `sendOnSignIn` deliberately OFF (avoid resend spam while unverified). Deps pinned: `resend@6.39.0` (6.40+ <7d old), `@react-email/components@1.0.12`, `@react-email/render@2.3.1`, `slang-ts`.
+- **Frontend auth UI** in `src/components/auth/` (port of anthill, react-icons instead of hugeicons — no new icon dep): `auth-field`, `google-icon`, `social-buttons`, `signin/signup-form`, `signin/signup/forgot-password/reset-password-screen`. Libs in `src/lib/`: `signin-validation`, `signup-validation` (name/email/password only — no username field, backend has none), `password-reset-validation`, `auth-errors`, `auth-storage` (key `nextpress-cloud:existing-account`). Signup social = same `signIn.social` (better-auth auto-creates) → `/dashboard`; anthill's `/signup/social` interstitial skipped.
+- **Routing:** Crax `src/pages/` file-based; `dashboard/layout.tsx` = auth gate (`useSession` → `isPending` loader / `!session` → `<Navigate to="/signin">`) + header shell with sign-out; `dashboard/page.tsx` empty state. `useSearchParams` imported from `react-router-dom` directly (not re-exported by `@crax/router`); `useRouter()` gives push/replace/pathname/searchParams.
+- **Gotchas:** Base UI `Button` has no `render={<Link/>}` children merge issue — `Link` requires children; use exported `buttonVariants()` on `<Link className>` instead. `scrollbar-none` isn't installed — dropped. Theme tokens: `text-ink`→`text-foreground`, `violet-*`→`primary` tints.
+- **Verified live:** signup→session→dashboard, sign-in (wrong pw → INVALID_EMAIL_OR_PASSWORD), sign-out→guard redirect, forgot/reset pages render, all emails skip-log cleanly without RESEND env. agent-browser drives the flows.
+- **Owner TODO:** add `RESEND_API_KEY` + `RESEND_FROM_EMAIL` to `backend/.env` for real mail; test users `dev-test@`, `ui-test@`, `browser-test@example.com` in dev DB.
+- **Auth rate limits:** `backend/src/auth-rate-limit.ts` wraps the `/api/auth/*` route in `index.ts` — Nile `utils.createRateLimiter` fixed-window, per-endpoint buckets keyed `tier:pathname:clientIP`. Strict tier 5/min on sign-in/email, sign-up/email, request-password-reset (+legacy forget-password), send-verification-email, reset-password(+token path); default 120/min for everything else (get-session is polled by UI). Limiter errors fail open + logged. Better Auth's own limiter stays off — ours runs first and covers it regardless.
+- **Branding:** real Nextpress mark = `release-assets/1.3.5/transitions/_build/logo-mark-large.png` → copied to `frontend/public/logo-mark.png` (115×96). Emails can't use SVG → templates `<Img src={config.frontendUrl + "/logo-mark.png"}>` (served by Vite public dir; needs publicly reachable URL in prod). `BrandMark` component renders the PNG; favicon = same PNG. Old amber "C" favicon.svg trashed. Wordmark logo.svg stays in client/public (too wide for email/UI mark).

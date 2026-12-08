@@ -56,6 +56,7 @@ const StepBlock = createBlockDefinition<StepContent>({
 	parseContent: (raw) => readStepContent(raw),
 	settings: StepSettings,
 	hasSettings: true,
+	canEditOnCanvas: true,
 	render: ({ value, content, setContent, isPreview, isEditing, onNestedBlockChange }) => (
 		<StepCanvas
 			hostBlock={value}

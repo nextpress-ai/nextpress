@@ -252,6 +252,7 @@ const CodeBlock = createBlockDefinition<CodeContent>({
   defaultContent: DEFAULT_CONTENT,
   settings: CodeSettings,
   hasSettings: true,
+  canEditOnCanvas: true,
   render: ({ content, styles, isEditing, setContent }) => (
     <CodeRenderer
       content={content}
