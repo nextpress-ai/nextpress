@@ -240,3 +240,33 @@ export function getAutoUpgradeEnabled(): boolean {
 export function getNodeEnv(): string {
 	return process.env.NODE_ENV?.trim() || "development";
 }
+
+/**
+ * Base URL for the Nextpress Cloud Marketplace API (e.g. `http://localhost:8000` in local dev).
+ * Returns null when unconfigured so self-hosted installs stay offline-capable.
+ */
+export function getNextpressCloudUrl(): string | null {
+	const raw = process.env.NEXTPRESS_CLOUD_URL?.trim();
+	if (raw && raw.length > 0) {
+		return raw.replace(/\/+$/, "");
+	}
+	return null;
+}
+
+/** Root directory on disk where installed plugin folders live (`external/plugins/<slug>`). */
+export function getPluginsDir(): string {
+	const raw = process.env.NEXTPRESS_PLUGINS_DIR?.trim();
+	if (raw && raw.length > 0) {
+		return path.resolve(raw);
+	}
+	return path.resolve(process.cwd(), "external", "plugins");
+}
+
+/** Persistent cache directory for `@nilejs/future` WASM runtime packages. */
+export function getWasmCacheDir(): string {
+	const raw = process.env.NEXTPRESS_WASM_CACHE_DIR?.trim();
+	if (raw && raw.length > 0) {
+		return path.resolve(raw);
+	}
+	return path.resolve(process.cwd(), ".cache", "future-wasm");
+}

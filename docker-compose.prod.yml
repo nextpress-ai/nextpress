@@ -31,6 +31,8 @@ services:
       SITE_URL: ${SITE_URL:-}
     volumes:
       - uploads:/app/uploads
+      - plugins_data:/app/external/plugins
+      - wasm_cache:/app/.cache/future-wasm
       # Same mount as caddy so syncCaddyFromSites() persists to the Caddyfile Caddy reads
       - ./caddy_config:/etc/caddy
       # Updates from the dashboard: the app only leaves a request file here; the
@@ -61,6 +63,8 @@ volumes:
   db_data:
   caddy_data:
   uploads:
+  plugins_data:
+  wasm_cache:
 
 networks:
   nextpress:

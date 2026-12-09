@@ -15,6 +15,8 @@ import {
 	templates,
 	themes,
 	plugins,
+	sitePlugins,
+	pluginStorage,
 	options,
 	blogs,
 	posts,
@@ -329,11 +331,121 @@ export function createPluginModel(dbInstance: DatabaseInstance = db) {
 		async findByName(name: string) {
 			return baseModel.findFirst([{ where: "name", equals: name }]);
 		},
+		async findBySlug(slug: string) {
+			return baseModel.findFirst([{ where: "slug", equals: slug }]);
+		},
 		async activate(id: string) {
 			return baseModel.update(id, { status: "active" });
 		},
 		async deactivate(id: string) {
 			return baseModel.update(id, { status: "inactive" });
+		},
+	};
+}
+
+export function createSitePluginModel(dbInstance: DatabaseInstance = db) {
+	const baseModel = createModel(sitePlugins, dbInstance);
+	return {
+		...baseModel,
+		async findBySite(siteId: string) {
+			return baseModel.findManyWhere([{ where: "siteId", equals: siteId }]);
+		},
+		async findByPlugin(pluginId: string) {
+			return baseModel.findManyWhere([{ where: "pluginId", equals: pluginId }]);
+		},
+		async findActive() {
+			return baseModel.findManyWhere([{ where: "status", equals: "active" }]);
+		},
+		async findBySiteAndPlugin(siteId: string, pluginId: string) {
+			return baseModel.findFirst([
+				{ where: "siteId", equals: siteId },
+				{ where: "pluginId", equals: pluginId },
+			]);
+		},
+		async upsertForSite(data: {
+			siteId: string;
+			pluginId: string;
+			status?: string;
+			settings?: Record<string, unknown>;
+			failureCount?: number;
+			lastError?: string | null;
+			activatedAt?: Date | null;
+		}) {
+			const existing = await this.findBySiteAndPlugin(data.siteId, data.pluginId);
+			if (existing) {
+				return baseModel.update(existing.id, {
+					...(data.status !== undefined ? { status: data.status } : {}),
+					...(data.settings !== undefined ? { settings: data.settings } : {}),
+					...(data.failureCount !== undefined ? { failureCount: data.failureCount } : {}),
+					...(data.lastError !== undefined ? { lastError: data.lastError } : {}),
+					...(data.activatedAt !== undefined ? { activatedAt: data.activatedAt } : {}),
+					updatedAt: new Date(),
+				});
+			}
+			return baseModel.create({
+				siteId: data.siteId,
+				pluginId: data.pluginId,
+				status: data.status ?? "inactive",
+				settings: data.settings ?? {},
+				failureCount: data.failureCount ?? 0,
+				lastError: data.lastError ?? null,
+				activatedAt: data.activatedAt ?? null,
+			} as any);
+		},
+	};
+}
+
+export function createPluginStorageModel(dbInstance: DatabaseInstance = db) {
+	const baseModel = createModel(pluginStorage, dbInstance);
+	return {
+		...baseModel,
+		async findEntry(pluginId: string, siteId: string, key: string) {
+			return baseModel.findFirst([
+				{ where: "pluginId", equals: pluginId },
+				{ where: "siteId", equals: siteId },
+				{ where: "key", equals: key },
+			]);
+		},
+		async findAllForPluginSite(pluginId: string, siteId: string) {
+			return baseModel.findManyWhere([
+				{ where: "pluginId", equals: pluginId },
+				{ where: "siteId", equals: siteId },
+			]);
+		},
+		async setEntry(data: {
+			pluginId: string;
+			siteId: string;
+			key: string;
+			value: unknown;
+			byteSize: number;
+		}) {
+			const existing = await this.findEntry(data.pluginId, data.siteId, data.key);
+			if (existing) {
+				return baseModel.update(existing.id, {
+					value: data.value,
+					byteSize: data.byteSize,
+					updatedAt: new Date(),
+				});
+			}
+			return baseModel.create({
+				pluginId: data.pluginId,
+				siteId: data.siteId,
+				key: data.key,
+				value: data.value,
+				byteSize: data.byteSize,
+			} as any);
+		},
+		async deleteEntry(pluginId: string, siteId: string, key: string): Promise<boolean> {
+			const existing = await this.findEntry(pluginId, siteId, key);
+			if (!existing) return false;
+			await baseModel.delete(existing.id);
+			return true;
+		},
+		async deleteAllForPlugin(pluginId: string): Promise<void> {
+			const rows = await baseModel.findManyWhere([{ where: "pluginId", equals: pluginId }]);
+			for (const row of rows) {
+				await baseModel.delete(row.id);
+			}
 		},
 	};
 }
@@ -600,6 +712,8 @@ export const models = {
 	media: createMediaModel(),
 	themes: createThemeModel(),
 	plugins: createPluginModel(),
+	sitePlugins: createSitePluginModel(),
+	pluginStorage: createPluginStorageModel(),
 	options: createOptionModel(),
 	templates: createTemplateModel(),
 	roles: createRoleModel(),
@@ -619,6 +733,8 @@ export const modelFactories = {
 	media: createMediaModel,
 	themes: createThemeModel,
 	plugins: createPluginModel,
+	sitePlugins: createSitePluginModel,
+	pluginStorage: createPluginStorageModel,
 	options: createOptionModel,
 	templates: createTemplateModel,
 	roles: createRoleModel,

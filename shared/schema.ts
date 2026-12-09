@@ -247,15 +247,28 @@ export const themes = pgTable("themes", {
 
 export const plugins = pgTable("plugins", {
 	id: uuid("id").primaryKey().defaultRandom(),
+	slug: varchar("slug").unique(),
 	name: varchar("name").notNull(),
 	description: text("description"),
 	runsWhen: varchar("runs_when").default("rendering"),
 	authorId: uuid("author_id")
 		.references(() => users.id)
 		.notNull(),
-	status: varchar("status").default("inactive"), // active, inactive, pending
+	status: varchar("status").default("inactive"), // active, inactive, pending, error_disabled
 	version: varchar("version").notNull(),
 	requires: varchar("requires").notNull(),
+	source: varchar("source").default("builtin"), // marketplace, github_direct, builtin
+	marketplaceSlug: varchar("marketplace_slug"),
+	repoUrl: text("repo_url"),
+	commitSha: varchar("commit_sha"),
+	contentHash: varchar("content_hash"),
+	manifest: jsonb("manifest").default({}),
+	scanReport: jsonb("scan_report").default({}),
+	securityScore: integer("security_score").default(1),
+	runtimeTier: varchar("runtime_tier").default("wasm"), // wasm, vm, worker
+	grantedCapabilities: jsonb("granted_capabilities").default({}),
+	installPath: text("install_path"),
+	lastError: text("last_error"),
 	isPaid: boolean("is_paid").default(false),
 	price: bigint("price", { mode: "number" }).default(0),
 	currency: varchar("currency").default("USD"),
@@ -264,6 +277,45 @@ export const plugins = pgTable("plugins", {
 	updatedAt: timestamp("updated_at").defaultNow(),
 	other: jsonb("other").default({}),
 });
+
+export const sitePlugins = pgTable(
+	"site_plugins",
+	{
+		id: uuid("id").primaryKey().defaultRandom(),
+		siteId: uuid("site_id")
+			.references(() => sites.id, { onDelete: "cascade" })
+			.notNull(),
+		pluginId: uuid("plugin_id")
+			.references(() => plugins.id, { onDelete: "cascade" })
+			.notNull(),
+		status: varchar("status").default("inactive").notNull(), // inactive, active, error_disabled
+		settings: jsonb("settings").default({}).notNull(),
+		failureCount: integer("failure_count").default(0).notNull(),
+		lastError: text("last_error"),
+		activatedAt: timestamp("activated_at"),
+		createdAt: timestamp("created_at").defaultNow().notNull(),
+		updatedAt: timestamp("updated_at").defaultNow().notNull(),
+	},
+	(table) => [uniqueIndex("site_plugins_site_plugin_unique").on(table.siteId, table.pluginId)],
+);
+
+export const pluginStorage = pgTable(
+	"plugin_storage",
+	{
+		id: uuid("id").primaryKey().defaultRandom(),
+		pluginId: uuid("plugin_id")
+			.references(() => plugins.id, { onDelete: "cascade" })
+			.notNull(),
+		siteId: uuid("site_id")
+			.references(() => sites.id, { onDelete: "cascade" })
+			.notNull(),
+		key: varchar("key", { length: 128 }).notNull(),
+		value: jsonb("value").notNull(),
+		byteSize: integer("byte_size").default(0).notNull(),
+		updatedAt: timestamp("updated_at").defaultNow().notNull(),
+	},
+	(table) => [uniqueIndex("plugin_storage_plugin_site_key_unique").on(table.pluginId, table.siteId, table.key)],
+);
 
 export const options = pgTable(
 	"options",

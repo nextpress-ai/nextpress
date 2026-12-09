@@ -8,6 +8,8 @@ import type {
 	templates,
 	themes,
 	plugins,
+	sitePlugins,
+	pluginStorage,
 	options,
 	blogs,
 	posts,
@@ -73,6 +75,10 @@ export type NewTheme = typeof themes.$inferInsert;
 // Plugin types
 export type Plugin = typeof plugins.$inferSelect;
 export type NewPlugin = typeof plugins.$inferInsert;
+export type SitePlugin = typeof sitePlugins.$inferSelect;
+export type NewSitePlugin = typeof sitePlugins.$inferInsert;
+export type PluginStorageEntry = typeof pluginStorage.$inferSelect;
+export type NewPluginStorageEntry = typeof pluginStorage.$inferInsert;
 
 // Option types
 export type Option = typeof options.$inferSelect;

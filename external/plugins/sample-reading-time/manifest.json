@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "slug": "sample-reading-time",
+  "name": "Reading Time",
+  "version": "1.0.0",
+  "description": "Adds an estimated reading time notice to published posts and records counts in plugin storage.",
+  "author": {
+    "name": "Nextpress",
+    "url": "https://github.com/nextpress-org"
+  },
+  "requiresNextpress": ">=1.0.0",
+  "entry": "index.ts",
+  "runsWhen": "rendering",
+  "hooks": {
+    "actions": ["post.published"],
+    "filters": ["content.render"]
+  },
+  "capabilities": {
+    "resources": [
+      {
+        "scope": "posts:read",
+        "reason": "Reads post content to estimate reading time when a post is published."
+      }
+    ],
+    "network": {
+      "enabled": false,
+      "domains": [],
+      "reason": ""
+    },
+    "fs": {
+      "enabled": false,
+      "reason": ""
+    }
+  },
+  "assets": ["badge.txt"],
+  "settings": {
+    "wordsPerMinute": {
+      "type": "number",
+      "label": "Reading speed (words per minute)",
+      "description": "Average reading speed used to estimate reading time.",
+      "default": 200,
+      "min": 50,
+      "max": 1000,
+      "integer": true,
+      "required": true
+    },
+    "badgePrefix": {
+      "type": "string",
+      "label": "Label prefix",
+      "description": "Short label shown before the minute estimate.",
+      "default": "Estimated read:",
+      "max": 60
+    }
+  }
+}

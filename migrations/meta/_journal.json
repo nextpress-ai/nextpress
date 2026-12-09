@@ -92,6 +92,13 @@
       "when": 1792876283621,
       "tag": "0011_assistant_chats",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796778000000,
+      "tag": "0012_plugin_system",
+      "breakpoints": true
     }
   ]
 }

@@ -41,7 +41,14 @@ import { createAiSettingsService, createConnectionTester, lookupHostAddresses } 
 
 /** Big enough for a long page tree plus the recent chat. */
 const AI_CHAT_BODY_LIMIT = '4mb';
-import { getAuthSecret, getNodeEnv } from '../config';
+import { getAuthSecret, getNodeEnv, getPluginsDir, getWasmCacheDir } from '../config';
+import {
+  createNextpressPluginRepository,
+  createNextpressPluginStorage,
+  createNextpressResourceGateway,
+  createPluginManager,
+  seedBuiltinSamplePlugin,
+} from '../lib/plugins';
 import { requireSessionAuth } from '../auth';
 import { createAccount, createSignUpGate } from '../lib/accounts';
 import { createInviteService } from '../lib/invites/invite-service';
@@ -144,10 +151,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.use('/api/comments', createCommentsRoutes(deps));
   app.use('/api/media', createMediaRoutes(deps));
 
+  const pluginManager = createPluginManager({
+    repository: createNextpressPluginRepository(deps.models),
+    resources: createNextpressResourceGateway(deps.models),
+    storage: createNextpressPluginStorage(deps.models),
+    wasmCacheDir: getWasmCacheDir(),
+  });
+  hooks.attachPluginDispatcher(pluginManager, async (args) => {
+    const primary = args[0];
+    if (!primary || typeof primary !== 'object') return null;
+    const record = primary as { blogId?: unknown; postId?: unknown };
+    if (typeof record.blogId === 'string' && record.blogId) {
+      const blog = await deps.models.blogs.findById(record.blogId);
+      return blog?.siteId ?? null;
+    }
+    if (typeof record.postId === 'string' && record.postId) {
+      const post = await deps.models.posts.findById(record.postId);
+      if (!post?.blogId) return null;
+      const blog = await deps.models.blogs.findById(post.blogId);
+      return blog?.siteId ?? null;
+    }
+    return null;
+  });
+
   app.use('/api/templates', createTemplatesRoutes(deps));
   // Mount themes routes at /api to handle /themes and /hooks
   app.use('/api', createThemesRoutes(deps));
-  app.use('/api', createPluginsRoutes(deps));
+  app.use('/api', createPluginsRoutes(deps, { pluginManager }));
 
   app.use('/api/options', createOptionsRoutes(deps));
   app.use('/api/settings', createSettingsRoutes(deps));
@@ -277,6 +307,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Signal that NextPress is fully loaded
   hooks.doAction('wp_loaded');
+
+  // Seed built-in sample plugin (inactive by default) and warm up active plugin sidecars
+  // right after NextPress loads so live requests never pay isolate cold-start latency.
+  void seedBuiltinSamplePlugin({
+    models: deps.models,
+    pluginsRootDir: getPluginsDir(),
+  }).then(() =>
+    pluginManager.warmupActivePlugins().then((result) => {
+      if (result.warmed > 0 || result.failed > 0) {
+        console.info('[plugins] Boot warmup finished', {
+          atFunction: 'registerRoutes.warmupActivePlugins',
+          warmed: result.warmed,
+          failed: result.failed,
+        });
+      }
+    }),
+  ).catch((error) => {
+    console.error('[plugins] Boot warmup error', {
+      atFunction: 'registerRoutes.warmupActivePlugins',
+      error,
+    });
+  });
+
+  const shutdownPlugins = () => {
+    void pluginManager.shutdown();
+  };
+  process.once('SIGINT', shutdownPlugins);
+  process.once('SIGTERM', shutdownPlugins);
 
   return httpServer;
 }

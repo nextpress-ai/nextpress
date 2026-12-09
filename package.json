@@ -53,6 +53,7 @@
     "@base-ui/react": "^1.8.0",
     "@hono/node-server": "^1.19.5",
     "@neondatabase/serverless": "^0.10.4",
+    "@nilejs/future": "^1.1.0",
     "@shadcn/react": "^0.3.1",
     "@vortexlabs/kirari": "^1.1.1",
     "@vortexlabs/kirari-rehype": "^1.0.2",

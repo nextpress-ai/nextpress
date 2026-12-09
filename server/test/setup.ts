@@ -190,6 +190,7 @@ CREATE TABLE IF NOT EXISTS themes (
 
 CREATE TABLE IF NOT EXISTS plugins (
 	id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+	slug VARCHAR UNIQUE,
 	name VARCHAR NOT NULL,
 	description TEXT,
 	runs_when VARCHAR DEFAULT 'rendering',
@@ -197,6 +198,18 @@ CREATE TABLE IF NOT EXISTS plugins (
 	status VARCHAR DEFAULT 'inactive',
 	version VARCHAR NOT NULL,
 	requires VARCHAR NOT NULL,
+	source VARCHAR DEFAULT 'builtin',
+	marketplace_slug VARCHAR,
+	repo_url TEXT,
+	commit_sha VARCHAR,
+	content_hash VARCHAR,
+	manifest JSONB DEFAULT '{}',
+	scan_report JSONB DEFAULT '{}',
+	security_score INTEGER DEFAULT 1,
+	runtime_tier VARCHAR DEFAULT 'wasm',
+	granted_capabilities JSONB DEFAULT '{}',
+	install_path TEXT,
+	last_error TEXT,
 	is_paid BOOLEAN DEFAULT false,
 	price INTEGER DEFAULT 0,
 	currency VARCHAR DEFAULT 'USD',
@@ -204,6 +217,31 @@ CREATE TABLE IF NOT EXISTS plugins (
 	created_at TIMESTAMP DEFAULT NOW(),
 	updated_at TIMESTAMP DEFAULT NOW(),
 	other JSONB DEFAULT '{}'
+);
+
+CREATE TABLE IF NOT EXISTS site_plugins (
+	id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+	site_id UUID NOT NULL REFERENCES sites(id) ON DELETE CASCADE,
+	plugin_id UUID NOT NULL REFERENCES plugins(id) ON DELETE CASCADE,
+	status VARCHAR NOT NULL DEFAULT 'inactive',
+	settings JSONB NOT NULL DEFAULT '{}',
+	failure_count INTEGER NOT NULL DEFAULT 0,
+	last_error TEXT,
+	activated_at TIMESTAMP,
+	created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+	updated_at TIMESTAMP NOT NULL DEFAULT NOW(),
+	UNIQUE (site_id, plugin_id)
+);
+
+CREATE TABLE IF NOT EXISTS plugin_storage (
+	id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+	plugin_id UUID NOT NULL REFERENCES plugins(id) ON DELETE CASCADE,
+	site_id UUID NOT NULL REFERENCES sites(id) ON DELETE CASCADE,
+	key VARCHAR(128) NOT NULL,
+	value JSONB NOT NULL,
+	byte_size INTEGER NOT NULL DEFAULT 0,
+	updated_at TIMESTAMP NOT NULL DEFAULT NOW(),
+	UNIQUE (plugin_id, site_id, key)
 );
 
 CREATE TABLE IF NOT EXISTS options (

@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { Response } from "express";
+import hooks from "../hooks";
 import { documentHasBlockName } from "@shared/bind-post-blocks";
 import type { BlockConfig } from "@shared/schema-types";
 import type { Deps } from "../routes/shared/deps";
@@ -190,7 +191,7 @@ export async function sendPublishedHtml({
 		? await bindPublishedDocsLayout({ models, siteId, pageId: document.id, blocks: listedBlocks, description: pageSeo?.metaDescription ?? "" })
 		: listedBlocks;
 
-	const html = buildPublishedPageHtml({
+	const rawHtml = buildPublishedPageHtml({
 		page: {
 			id: document.id,
 			title: document.title,
@@ -206,6 +207,19 @@ export async function sendPublishedHtml({
 		themeRawSettings: theme?.rawSettings,
 		site,
 	});
+	const html = siteId
+		? await hooks.applyFiltersAsync(
+				"content.render",
+				rawHtml,
+				{
+					documentId: document.id,
+					title: document.title,
+					canonicalUrl: publicCanonical,
+					isPost: Boolean(document.blogId),
+				},
+				{ siteId },
+			)
+		: rawHtml;
 	if (cacheable) {
 		publishedPageCache.write(cacheKey, html);
 	}

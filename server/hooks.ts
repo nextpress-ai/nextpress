@@ -1,11 +1,119 @@
+import type { PluginActionName, PluginFilterName } from "@shared/plugins";
+
+type PluginHookDispatcher = {
+  dispatchAction: (params: {
+    hookName: PluginActionName;
+    siteId: string;
+    payload: Record<string, unknown>;
+  }) => Promise<void>;
+  applyFilter: (params: {
+    hookName: PluginFilterName;
+    siteId: string;
+    value: string;
+    meta?: Record<string, unknown>;
+  }) => Promise<string>;
+};
+
+type PluginSiteIdResolver = (args: unknown[]) => Promise<string | null>;
+
+const LEGACY_TO_PLUGIN_ACTION: Record<string, PluginActionName> = {
+  save_post: "post.saved",
+  publish_post: "post.published",
+  delete_post: "post.deleted",
+  new_comment: "comment.created",
+  approve_comment: "comment.approved",
+  wp_handle_upload: "media.uploaded",
+};
+
+function resolvePluginActionName(tag: string, primary: unknown): PluginActionName | null {
+  const isPageObject =
+    primary !== null &&
+    typeof primary === "object" &&
+    "siteId" in primary &&
+    !("blogId" in primary);
+  if (isPageObject && tag === "save_post") return "page.saved";
+  if (isPageObject && tag === "publish_post") return "page.published";
+  return LEGACY_TO_PLUGIN_ACTION[tag] ?? null;
+}
+
+function extractSiteIdFromArgs(args: unknown[]): string | null {
+  for (const arg of args) {
+    if (arg && typeof arg === "object" && "siteId" in arg) {
+      const candidate = (arg as { siteId?: unknown }).siteId;
+      if (typeof candidate === "string" && candidate.length > 0) return candidate;
+    }
+  }
+  return null;
+}
+
 // WordPress-compatible hook system for NextPress
 class HookSystem {
   public actions: Map<string, Map<number, Function[]>>;
   public filters: Map<string, Map<number, Function[]>>;
+  private pluginDispatcher: PluginHookDispatcher | null = null;
+  private siteIdResolver: PluginSiteIdResolver | null = null;
 
   constructor() {
     this.actions = new Map();
     this.filters = new Map();
+  }
+
+  /** Attaches the Nextpress Plugin Manager so async actions and filters reach active isolated plugins. */
+  attachPluginDispatcher(
+    dispatcher: PluginHookDispatcher | null,
+    resolveSiteId: PluginSiteIdResolver | null = null,
+  ) {
+    this.pluginDispatcher = dispatcher;
+    this.siteIdResolver = resolveSiteId;
+  }
+
+  /** Dispatches a normalized plugin action asynchronously without blocking HTTP responses. */
+  async doActionAsync(
+    tag: PluginActionName,
+    payload: Record<string, unknown>,
+    options: { siteId: string },
+  ): Promise<void> {
+    if (!this.pluginDispatcher) return;
+    try {
+      await this.pluginDispatcher.dispatchAction({
+        hookName: tag,
+        siteId: options.siteId,
+        payload,
+      });
+    } catch (error) {
+      console.error("[hooks] Plugin async action dispatch failed", {
+        atFunction: "hooks.doActionAsync",
+        tag,
+        siteId: options.siteId,
+        error,
+      });
+    }
+  }
+
+  /** Applies active plugin filters sequentially with per-plugin fail-open timeout containment. */
+  async applyFiltersAsync(
+    tag: PluginFilterName,
+    value: string,
+    meta: Record<string, unknown> = {},
+    options: { siteId: string },
+  ): Promise<string> {
+    if (!this.pluginDispatcher) return value;
+    try {
+      return await this.pluginDispatcher.applyFilter({
+        hookName: tag,
+        siteId: options.siteId,
+        value,
+        meta,
+      });
+    } catch (error) {
+      console.error("[hooks] Plugin async filter failed (failing open)", {
+        atFunction: "hooks.applyFiltersAsync",
+        tag,
+        siteId: options.siteId,
+        error,
+      });
+      return value;
+    }
   }
 
   // Add an action hook (WordPress: add_action)
@@ -28,21 +136,56 @@ class HookSystem {
 
   // Execute action hooks (WordPress: do_action)
   doAction(tag: string, ...args: any[]) {
-    if (!this.actions.has(tag)) return;
-    
-    const priorityMap = this.actions.get(tag);
-    if (!priorityMap) return;
-    const priorities = Array.from(priorityMap.keys()).sort((a, b) => a - b);
-    
-    for (const priority of priorities) {
-      const callbacks = priorityMap.get(priority);
-      if (!callbacks) continue;
-      for (const callback of callbacks) {
-        try {
-          callback(...args);
-        } catch (error) {
-          console.error(`Error in action hook ${tag}:`, error);
+    if (this.actions.has(tag)) {
+      const priorityMap = this.actions.get(tag);
+      if (priorityMap) {
+        const priorities = Array.from(priorityMap.keys()).sort((a, b) => a - b);
+
+        for (const priority of priorities) {
+          const callbacks = priorityMap.get(priority);
+          if (!callbacks) continue;
+          for (const callback of callbacks) {
+            try {
+              callback(...args);
+            } catch (error) {
+              console.error(`Error in action hook ${tag}:`, error);
+            }
+          }
         }
+      }
+    }
+
+    // Forward mapped WordPress-style actions to isolated plugins asynchronously (fire-and-forget).
+    const primary = args[0];
+    const mappedAction = resolvePluginActionName(tag, primary);
+    if (mappedAction && this.pluginDispatcher) {
+      const payload =
+        primary && typeof primary === "object"
+          ? {
+              ...(primary as Record<string, unknown>),
+              postId:
+                (primary as { postId?: string; id?: string }).postId ??
+                (primary as { id?: string }).id,
+            }
+          : { value: primary };
+      const directSiteId = extractSiteIdFromArgs(args);
+      if (directSiteId) {
+        void this.doActionAsync(mappedAction, payload, { siteId: directSiteId });
+      } else if (this.siteIdResolver) {
+        void this.siteIdResolver(args)
+          .then((resolvedSiteId) => {
+            if (resolvedSiteId) {
+              void this.doActionAsync(mappedAction, payload, { siteId: resolvedSiteId });
+            }
+          })
+          .catch((error) => {
+            console.error("[hooks] Failed resolving siteId for plugin action", {
+              atFunction: "hooks.doAction.resolveSiteId",
+              tag,
+              mappedAction,
+              error,
+            });
+          });
       }
     }
   }

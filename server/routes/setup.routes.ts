@@ -8,6 +8,8 @@ import { parseSiteAddress } from '../utils/site-address';
 import { collectErrorText } from '../utils';
 import { verifyDomainReadiness } from '../utils/verify-domain-readiness';
 import { seedDefaultContent } from '../seed-default-content';
+import { getPluginsDir } from '../config';
+import { seedBuiltinSamplePlugin } from '../lib/plugins/adapters/nextpress-adapters';
 
 /**
  * Password validation: minimum 8 chars, 1 uppercase, 1 lowercase, 1 number
@@ -204,6 +206,10 @@ export function createSetupRoutes(deps: Deps): Router {
     }
 
     await seedDefaultContent();
+    await seedBuiltinSamplePlugin({
+      models: deps.models,
+      pluginsRootDir: getPluginsDir(),
+    });
 
     // Same web server sync as every later address change (the admin email above is the ACME contact).
     const webServer = await syncCaddyFromSites({ models: deps.models });

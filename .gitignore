@@ -71,3 +71,11 @@ backup/opencode.json.bak
 
 # Release media assets (binaries — not committed to source)
 release-assets/
+# Standalone workspace — own private repo (git init inside)
+packages/nextpress-cloud/
+
+# Plugin runtime WASM cache and installed third-party plugins (keep built-in sample)
+.cache/
+external/plugins/*
+!external/plugins/sample-reading-time/
+external/plugins/sample-reading-time/.compiled.js

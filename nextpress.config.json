@@ -1,6 +1,6 @@
 {
-  "schemaVersion": "2026.10.25.001",
-  "previousSchemaVersion": "2026.06.21.001",
+  "schemaVersion": "2026.12.09.001",
+  "previousSchemaVersion": "2026.10.25.001",
   "schemaPath": "shared/schema.ts",
   "hasSchemaChanges": true
 }
